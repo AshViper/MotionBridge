@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MotionBridge</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header>
+  <h1>MotionBridge</h1>
+  <button id="open">開く</button>
+  <input id="file" type="file" accept=".bbmodel,.json,.fbx,.bvh,.glb,.anim" multiple hidden>
+  <button id="sample">サンプル人形</button>
+  <button id="export" class="primary" disabled>GeckoLib JSONを書き出す</button>
+  <span id="modelName"></span>
+  <span class="spacer"></span>
+  <button id="undo" title="Ctrl+Z" disabled>元に戻す</button>
+  <button id="redo" title="Ctrl+Y" disabled>やり直す</button>
+</header>
+<aside id="left">
+  <h2>アニメーション</h2>
+  <div class="row"><select id="animSelect" aria-label="編集するアニメーション"></select>
+    <button id="animAdd">追加</button><button id="animDelete">削除</button></div>
+  <label>名前 <input id="animName" type="text"></label>
+  <div class="row"><label>長さ(秒) <input id="animLength" type="number" min="0.05" step="0.05"></label>
+    <label>ループ <select id="animLoop"><option value="true">する</option><option value="false">しない</option><option value="hold_on_last_frame">最後で止める</option></select></label></div>
+  <button id="retargetOpen" class="needsModel" title="別モデル用のGeckoLibアニメーション、FBX、BVH、GLB、Unity .anim の動きを、今のモデルへ移す">別モデルの動きを移す…</button>
+  <input id="retargetFile" type="file" accept=".json,.fbx,.bvh,.glb,.anim" hidden>
+  <section id="retarget" hidden>
+    <div class="row"><button id="retargetDone" class="primary">確定して編集へ</button><button id="retargetCancel">取り消し</button></div>
+    <div id="skeletonNeeded" hidden>
+      <p>この .anim には骨格が入っていません。最初のコマを初期姿勢とみなしています。元のキャラクターのFBXを選ぶと正確になります。</p>
+      <button id="skeletonOpen">骨格のFBXを選ぶ…</button>
+      <input id="skeletonFile" type="file" accept=".fbx" hidden>
+    </div>
+    <div id="motionOptions" hidden>
+      <div class="row"><label>開始(秒) <input id="clipStart" type="number" min="0" step="0.05"></label><label>終了(秒) <input id="clipEnd" type="number" min="0" step="0.05"></label></div>
+      <label class="inline"><input id="inPlace" type="checkbox"> その場で動かす(前後左右の移動を消す)</label>
+    </div>
+    <h2>ボーン対応表 <span id="mapCount"></span></h2>
+    <div class="row mapHead"><span>元の動き</span><span>このモデル</span></div>
+    <div id="map"></div>
+    <label>移動量の倍率 <input id="moveScale" type="number" min="0" step="0.05"></label>
+    <button id="sourceModel" title="元モデルの.bbmodelを選ぶと、高さの比から倍率を決める">元モデルの高さから計算…</button>
+    <input id="sourceFile" type="file" accept=".bbmodel" hidden>
+    <h2>保存した対応表</h2>
+    <div class="row"><input id="mapName" type="text" placeholder="対応表の名前" aria-label="対応表の名前"><button id="mapSave">保存</button></div>
+    <div class="row"><select id="mapSelect" aria-label="保存した対応表"></select><button id="mapLoad">適用</button><button id="mapDelete">削除</button></div>
+  </section>
+  <h2>ボーン</h2>
+  <div id="bones"></div>
+</aside>
+<main id="view">
+  <div class="bar" role="toolbar" aria-label="操作">
+    <span class="seg" id="modes">
+      <button data-mode="ik" title="手足の先を引くと途中の関節がついてくる。胴体を引くと全身が動く (1)">人形</button>
+      <button data-mode="fk" title="掴んだ関節だけを曲げる (2)">関節</button>
+      <button data-mode="move" title="選んだボーンを矢印で移動する (3)">移動</button>
+    </span>
+    <span class="seg" id="views">
+      <button data-view="front">正面</button><button data-view="side">側面</button><button data-view="free">斜め</button>
+    </span>
+    <label class="check"><input id="showBones" type="checkbox" checked> ボーン表示</label>
+    <span class="check legend"><i class="joint"></i>関節 <i class="limited"></i>制限あり <i class="selected"></i>選択中</span>
+  </div>
+  <div id="drop"><p><strong>.bbmodel をここへドロップ</strong><br>「開く」や「サンプル人形」からも始められます。<br>ファイルはこのブラウザの中だけで処理し、送信しません。</p></div>
+  <div id="toast" role="status"></div>
+</main>
+<aside id="right">
+  <h2>選択中: <span id="selName">なし</span></h2>
+  <fieldset id="adjust" hidden>
+    <label>動きの強さ <output id="strengthValue"></output><input id="strength" type="range" min="0" max="100" step="5"></label>
+    <div class="xyz" id="offset"><span>補正</span></div>
+  </fieldset>
+  <fieldset id="numbers" disabled>
+    <div class="xyz" data-ch="rotation"><span>角度</span></div>
+    <div class="xyz" data-ch="position"><span>移動</span></div>
+    <button id="resetBone">このボーンを初期化</button>
+    <button id="mirrorCopy" title="このボーンから先のポーズを、左右反対側へコピーする">反対側へコピー</button>
+  </fieldset>
+  <h2>回転の制限</h2>
+  <fieldset id="limits" disabled>
+    <button id="limitMirror" title="このボーンの制限を、左右反対側のボーンにも設定する">反対側にも設定</button>
+  </fieldset>
+  <h2>ポーズ</h2>
+  <div class="row"><button id="mirror" class="needsModel">左右反転</button><button id="reset" class="needsModel">全身を初期化</button></div>
+  <h2>保存したポーズ</h2>
+  <div class="row"><input id="poseName" type="text" placeholder="ポーズ名" aria-label="ポーズ名"><button id="poseSave" class="needsModel">保存</button></div>
+  <div class="row"><select id="poseSelect" aria-label="保存したポーズ"></select><button id="poseLoad" class="needsModel">呼び出す</button><button id="poseDelete">削除</button></div>
+</aside>
+<footer>
+  <div class="bar">
+    <button id="play" class="needsModel" title="スペース">再生</button>
+    <output id="time">0.00</output>
+    <label>速度 <select id="speed" title="プレビューの再生速度。書き出すJSONには影響しない"><option value="0.1">0.1倍</option><option value="0.25">0.25倍</option><option value="0.5">0.5倍</option><option value="0.75">0.75倍</option><option value="1" selected>1倍</option><option value="1.5">1.5倍</option><option value="2">2倍</option><option value="4">4倍</option></select></label>
+    <button id="key" class="primary needsModel" title="K">今のポーズを打つ</button>
+    <span id="dirty" hidden>未記録の変更あり</span>
+    <span class="spacer"></span>
+    <span id="keyInfo"></span>
+    <label>補間 <select id="ease" title="そのキーへ着くまでの動き方"></select></label>
+    <button id="keyDelete" title="Delete" disabled>キーを削除</button>
+  </div>
+  <div id="timeline"><div id="rows"></div><div id="playhead"></div></div>
+</footer>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
