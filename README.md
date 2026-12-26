@@ -3,6 +3,8 @@
 Blockbench のモデル(`.bbmodel`)に、人形を動かす感覚でポーズを付け、GeckoLib 形式のアニメーション JSON を書き出す静的 Web アプリ。
 ファイルはブラウザ内だけで処理し、外部へ送信しません。
 
+公開先: https://ashviper.github.io/MotionBridge/
+
 ## 使い方
 
 1. `.bbmodel` を開く(ドロップ可)。続けて GeckoLib の `.animation.json` を開くと、そのアニメーションを編集できる
@@ -58,7 +60,7 @@ npm test
 npm run build   # dist/ をそのまま GitHub Pages などに置ける
 ```
 
-GitHub Pages へ公開するには、リポジトリの Settings → Pages → Source を「GitHub Actions」にして、Actions の「Pages」を手動で実行する。テストが通った時だけ公開される。
+`main` へ push すると、GitHub Actions がテストとビルドをして GitHub Pages へ公開する(リポジトリの Settings → Pages → Source は「GitHub Actions」にしておく)。
 
 ## 未対応
 
